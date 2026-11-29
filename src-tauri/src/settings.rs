@@ -159,6 +159,8 @@ pub struct Settings {
     pub snap_toggle: bool,
     /// Text from screen: what is copied right after selecting an area: "image" | "text"
     pub ocr_default: String,
+    /// Text from screen: also save every snip as a PNG in Pictures\\Screenshots (like the Snipping Tool)
+    pub ocr_autosave: bool,
 
     // ---- appearance ----
     pub theme: String,
@@ -278,6 +280,7 @@ impl Default for Settings {
             fix_066: false,
             snap_toggle: true,
             ocr_default: "image".into(),
+            ocr_autosave: false,
             theme: "system".into(),
             text_size: "default".into(),
             language: "en".into(),

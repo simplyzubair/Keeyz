@@ -809,16 +809,39 @@ pub fn ocr_copy_image(win: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> R<(
     cb.set_image(arboard::ImageData { width: cw as usize, height: ch as usize, bytes: rgba.into() }).map_err(e)
 }
 
-/// Save the selected area as a PNG in Pictures\Screenshots and return the file path.
+/// Save the selected area as a PNG. `ask` = show the Windows "Save as" window (starts in
+/// Pictures\\Screenshots with a ready name); otherwise save straight there (automatic saving).
+/// Returns the file path, or nothing when the user cancelled.
 #[tauri::command]
-pub fn ocr_save_image(app: AppHandle, win: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> R<String> {
+pub async fn ocr_save_image(app: AppHandle, win: WebviewWindow, x: f64, y: f64, w: f64, h: f64, ask: Option<bool>) -> R<Option<String>> {
     let (bgra, cw, ch) = ocr_area(&win, x, y, w, h)?;
     let png = crate::ocr::png_bytes(&bgra, cw, ch).map_err(e)?;
     let dir = app.path().picture_dir().map_err(e)?.join("Screenshots");
-    std::fs::create_dir_all(&dir).map_err(e)?;
-    let file = dir.join(format!("Keeyz {}.png", chrono::Local::now().format("%Y-%m-%d %H%M%S")));
-    std::fs::write(&file, png).map_err(e)?;
-    Ok(file.to_string_lossy().to_string())
+    let _ = std::fs::create_dir_all(&dir);
+    let name = format!("Keeyz {}.png", chrono::Local::now().format("%Y-%m-%d %H%M%S"));
+    let file = if ask.unwrap_or(true) {
+        use tauri_plugin_dialog::DialogExt;
+        // owned by the full-screen overlay, so it opens on top of it
+        let picked = app
+            .dialog()
+            .file()
+            .set_parent(&win)
+            .set_title("Save picture")
+            .set_directory(&dir)
+            .set_file_name(&name)
+            .add_filter("PNG picture", &["png"])
+            .blocking_save_file();
+        let Some(p) = picked else { return Ok(None) };
+        let mut path = p.into_path().map_err(e)?;
+        if path.extension().is_none() {
+            path.set_extension("png");
+        }
+        path
+    } else {
+        dir.join(name)
+    };
+    std::fs::write(&file, png).map_err(|err| format!("Couldn't write {}: {err}", file.display()))?;
+    Ok(Some(file.to_string_lossy().to_string()))
 }
 
 /// Show a file selected in File Explorer.

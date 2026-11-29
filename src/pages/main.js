@@ -463,6 +463,7 @@ async function renderSettings() {
     <div class="set-group"><div class="g-title"><span class="g-ico">${icon('sliders', 15)}</span>Behavior</div>
       ${row('Show results in a window', 'Quick Actions shows the answer for review first. Turn off to paste it straight into your app.', sw('output_window'))}
       ${row('Text from screen copies', `After you select an area with ${kbd(S.shortcuts.ocr)}, this goes on the clipboard right away. The other one is one click away.`, select('ocr_default', [['image', 'The picture'], ['text', 'The text']]))}
+      ${row('Save every picture automatically', 'Off: "Save image" asks where to save. On: every area you select is also saved as a PNG in Pictures\\Screenshots, like the Snipping Tool.', sw('ocr_autosave'))}
       ${row('Toolbar on selected text', 'Select text in any app to get the right buttons for it next to it: Fix and Shorten for your own text, Explain or Define for a word, Summarize for long text. Translate is always there.', sw('selection_toolbar'))}
       ${row('Closing the window', 'Keeyz keeps running in the tray so your shortcuts work everywhere.', seg('close_behavior', [['tray', 'Keep in tray'], ['quit', 'Quit']]))}
       ${row('Start on boot', 'Launch Keeyz when your computer starts.', sw('start_on_boot'))}
