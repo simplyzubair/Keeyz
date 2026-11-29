@@ -189,6 +189,13 @@ fn copy_old_data(dir: &std::path::Path) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // the "Text from screen" picture, served straight to the overlay page
+        .register_uri_scheme_protocol("keeyzshot", |_ctx, _req| {
+            match commands::ocr_png() {
+                Some(png) => tauri::http::Response::builder().header("Content-Type", "image/png").body(png).unwrap(),
+                None => tauri::http::Response::builder().status(404).body(Vec::new()).unwrap(),
+            }
+        })
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             windows_mgr::show_main(app);
         }))
@@ -274,7 +281,9 @@ pub fn run() {
             let hidden = std::env::args().any(|a| a == "--hidden");
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.set_always_on_top(on_top);
-                if !hidden || first_run {
+                // Keeyz lives in the tray: the window only opens by itself on the very first run.
+                let _ = hidden;
+                if first_run {
                     let _ = w.show();
                 }
             }
@@ -349,6 +358,7 @@ pub fn run() {
             commands::clip_paste,
             commands::clip_ocr,
             commands::ocr_capture,
+            commands::ocr_shot,
             commands::voice_transcribe,
             commands::snap_start,
             commands::pending_update,

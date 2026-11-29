@@ -694,13 +694,84 @@ pub async fn clip_ocr(store: State<'_, Arc<ClipStore>>, id: Option<String>) -> R
 
 // ================================================================ OCR (text from screen)
 
+/// "Text from screen": a still picture of all screens, taken before the overlay appears.
+/// The overlay shows it dimmed (so it never depends on see-through windows, which could show up
+/// as a blank grey screen) and the text is read from this same picture.
+struct OcrShot {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    bgra: Vec<u8>,
+    png: Vec<u8>,
+    /// changes every time, so the page never shows an old picture from its cache
+    id: u64,
+}
+static OCR_SHOT: once_cell::sync::Lazy<std::sync::Mutex<Option<OcrShot>>> = once_cell::sync::Lazy::new(|| std::sync::Mutex::new(None));
+
 pub fn open_ocr(app: &AppHandle) {
-    let Ok(w) = (if let Some(w) = app.get_webview_window("ocr") {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        // the area of every monitor together
+        let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+        if let Ok(mons) = app.available_monitors() {
+            for m in mons {
+                let p = m.position();
+                let s = m.size();
+                x0 = x0.min(p.x);
+                y0 = y0.min(p.y);
+                x1 = x1.max(p.x + s.width as i32);
+                y1 = y1.max(p.y + s.height as i32);
+            }
+        }
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        let (w, h) = ((x1 - x0) as u32, (y1 - y0) as u32);
+        let t0 = std::time::Instant::now();
+        let id = crate::hook::now_ms();
+        let shot = crate::ocr::capture(x0, y0, w as i32, h as i32)
+            .and_then(|bgra| crate::ocr::png_bytes(&bgra, w, h).map(|png| OcrShot { x: x0, y: y0, w, h, bgra, png, id }));
+        match shot {
+            Ok(s) => {
+                crate::hook::dbg_log!("[ocr] screen picture {w}x{h}, {} KB png, {} ms", s.png.len() / 1024, t0.elapsed().as_millis());
+                *OCR_SHOT.lock().unwrap() = Some(s);
+            }
+            Err(err) => {
+                crate::hook::dbg_log!("[ocr] screen picture failed: {err}");
+                return notify(&app, "Couldn't capture the screen", &err.to_string());
+            }
+        }
+        let a2 = app.clone();
+        let _ = app.run_on_main_thread(move || show_ocr_window(&a2, x0, y0, w, h));
+    });
+}
+
+/// The overlay closed: drop the screen picture (it is large).
+pub fn ocr_done() {
+    *OCR_SHOT.lock().unwrap() = None;
+}
+
+/// The overlay page asks which screen picture to show: its address (served by `ocr_png`).
+#[tauri::command]
+pub fn ocr_shot() -> Option<String> {
+    let id = OCR_SHOT.lock().unwrap().as_ref().map(|s| s.id)?;
+    crate::hook::dbg_log!("[ocr] page asked for the picture");
+    Some(format!("http://keeyzshot.localhost/shot.png?{id}"))
+}
+
+/// The PNG bytes for the `keeyzshot://` address (a big image goes straight to the page, not
+/// through the app's message channel).
+pub fn ocr_png() -> Option<Vec<u8>> {
+    OCR_SHOT.lock().unwrap().as_ref().map(|s| s.png.clone())
+}
+
+fn show_ocr_window(app: &AppHandle, x0: i32, y0: i32, w: u32, h: u32) {
+    let Ok(win) = (if let Some(w) = app.get_webview_window("ocr") {
         Ok(w)
     } else {
         tauri::WebviewWindowBuilder::new(app, "ocr", tauri::WebviewUrl::App("ocr.html".into()))
             .decorations(false)
-            .transparent(true)
             .shadow(false)
             .always_on_top(true)
             .skip_taskbar(true)
@@ -708,36 +779,29 @@ pub fn open_ocr(app: &AppHandle) {
             .visible(false)
             .build()
     }) else { return };
-    // cover every monitor
-    if let Ok(mons) = app.available_monitors() {
-        let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
-        for m in mons {
-            let p = m.position();
-            let s = m.size();
-            x0 = x0.min(p.x);
-            y0 = y0.min(p.y);
-            x1 = x1.max(p.x + s.width as i32);
-            y1 = y1.max(p.y + s.height as i32);
-        }
-        let _ = w.set_position(tauri::PhysicalPosition::new(x0, y0));
-        let _ = w.set_size(tauri::PhysicalSize::new((x1 - x0) as u32, (y1 - y0) as u32));
-    }
-    let _ = w.emit("ocr-start", ());
-    let _ = w.show();
-    let _ = w.set_focus();
+    let _ = win.set_position(tauri::PhysicalPosition::new(x0, y0));
+    let _ = win.set_size(tauri::PhysicalSize::new(w, h));
+    // the page loads the picture, then shows the window itself (no flash of an empty window)
+    let _ = win.emit("ocr-start", ());
 }
 
+/// Read the text in the selected area of the screen picture (x, y, w, h in page pixels).
 #[tauri::command]
 pub async fn ocr_capture(win: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> R<String> {
     let scale = win.scale_factor().map_err(e)?;
-    let origin = win.outer_position().map_err(e)?;
-    let _ = win.hide();
-    let (px, py) = (origin.x + (x * scale) as i32, origin.y + (y * scale) as i32);
+    let (px, py) = ((x * scale) as i32, (y * scale) as i32);
     let (pw, ph) = ((w * scale) as i32, (h * scale) as i32);
     tauri::async_runtime::spawn_blocking(move || {
-        std::thread::sleep(Duration::from_millis(180));
-        let bgra = crate::ocr::capture(px, py, pw, ph).map_err(e)?;
-        crate::ocr::recognize(bgra, pw as u32, ph as u32).map_err(e)
+        let (bgra, cw, ch) = {
+            let shot = OCR_SHOT.lock().unwrap();
+            let s = shot.as_ref().ok_or("The screen picture is gone. Press the shortcut again.")?;
+            let _ = (s.x, s.y);
+            crate::ocr::crop(&s.bgra, s.w, s.h, px, py, pw, ph)
+        };
+        if cw < 4 || ch < 4 {
+            return Err("That area is too small.".to_string());
+        }
+        crate::ocr::recognize(bgra, cw, ch).map_err(e)
     })
     .await
     .map_err(e)?
@@ -900,6 +964,14 @@ pub fn launcher_action(app: AppHandle, st: State<AppState>, kind: String, id: St
 #[tauri::command]
 pub fn hide_me(win: WebviewWindow) {
     crate::hook::dbg_log!("[window] hide_me from {}", win.label());
+    if wm::DISPOSABLE.contains(&win.label()) {
+        wm::forget(win.label());
+        if win.label() == "ocr" {
+            ocr_done();
+        }
+        let _ = win.destroy();
+        return;
+    }
     if let Ok(h) = win.hwnd() {
         winutil::hide_native(h.0 as isize);
     }

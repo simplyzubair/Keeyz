@@ -153,6 +153,8 @@ pub struct Settings {
     pub snap_seconds: u32,
     /// snap key id -> accelerator ("Ctrl+ArrowLeft"); "columns" holds only the modifiers ("Ctrl")
     pub snap_keys: HashMap<String, String>,
+    /// one-time fix (0.6.6): Quick Actions shows its result again instead of pasting and closing
+    pub fix_066: bool,
 
     // ---- appearance ----
     pub theme: String,
@@ -269,6 +271,7 @@ impl Default for Settings {
             snap_sounds: true,
             snap_seconds: 10,
             snap_keys: default_snap_keys(),
+            fix_066: false,
             theme: "system".into(),
             text_size: "default".into(),
             language: "en".into(),
@@ -337,6 +340,10 @@ impl Settings {
         }
         for (k, v) in default_snap_keys() {
             self.snap_keys.entry(k).or_insert(v);
+        }
+        if !self.fix_066 {
+            self.output_window = true;
+            self.fix_066 = true;
         }
         // Older versions had one global "custom model id". Move it into the current provider's model,
         // and drop values that are clearly not models (Google Cloud project names, keys).

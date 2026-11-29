@@ -28,6 +28,14 @@ pub const WORKFLOW: Spec = Spec { label: "workflow", page: "workflow-results.htm
 static HWNDS: once_cell::sync::Lazy<std::sync::Mutex<std::collections::HashMap<String, isize>>> =
     once_cell::sync::Lazy::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
 
+/// Windows used now and then: closed for real when hidden, so they don't keep a browser
+/// process (~60-100 MB each) alive in the background. They are built again when needed.
+pub const DISPOSABLE: [&str; 4] = ["ocr", "snappicker", "update", "workflow"];
+
+pub fn forget(label: &str) {
+    HWNDS.lock().unwrap().remove(label);
+}
+
 pub fn hwnd_of(label: &str) -> Option<isize> {
     HWNDS.lock().unwrap().get(label).copied()
 }
@@ -127,6 +135,16 @@ pub fn hide(app: &AppHandle, label: &str) {
     crate::hook::dbg_log!("[window] hide {label} (from {})", std::panic::Location::caller());
     // Windows shown with show_no_activate are unknown to Tauri, so its hide() alone can do
     // nothing. Hide through Windows directly too.
+    if DISPOSABLE.contains(&label) {
+        forget(label);
+        if label == "ocr" {
+            crate::commands::ocr_done();
+        }
+        if let Some(w) = app.get_webview_window(label) {
+            let _ = w.destroy();
+        }
+        return;
+    }
     if let Some(h) = hwnd_of(label) {
         crate::winutil::hide_native(h);
     }

@@ -154,9 +154,9 @@ pub fn is_on() -> bool {
 
 // ------------------------------------------------------------------ snap mode
 
+/// Snap mode on until it is turned off again (double-tap Ctrl, the switch, or the tray).
 pub fn start(app: &AppHandle, sound: bool) {
-    // a double-tap or a timed start ends "keep on" mode
-    STICKY.store(false, Ordering::SeqCst);
+    STICKY.store(true, Ordering::SeqCst);
     start_mode(app, sound);
 }
 

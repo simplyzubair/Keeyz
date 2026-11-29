@@ -87,6 +87,35 @@ pub fn recognize(bgra: Vec<u8>, w: u32, h: u32) -> Result<String> {
     Ok(text)
 }
 
+/// Cut a rectangle out of a BGRA image (clamped to the image).
+pub fn crop(bgra: &[u8], w: u32, h: u32, x: i32, y: i32, cw: i32, ch: i32) -> (Vec<u8>, u32, u32) {
+    let x0 = x.clamp(0, w as i32) as u32;
+    let y0 = y.clamp(0, h as i32) as u32;
+    let x1 = (x + cw).clamp(0, w as i32) as u32;
+    let y1 = (y + ch).clamp(0, h as i32) as u32;
+    let (nw, nh) = (x1.saturating_sub(x0), y1.saturating_sub(y0));
+    let mut out = Vec::with_capacity((nw * nh * 4) as usize);
+    for row in y0..y1 {
+        let a = ((row * w + x0) * 4) as usize;
+        out.extend_from_slice(&bgra[a..a + (nw * 4) as usize]);
+    }
+    (out, nw, nh)
+}
+
+/// BGRA pixels -> PNG file bytes (fast compression), for showing in a page.
+pub fn png_bytes(bgra: &[u8], w: u32, h: u32) -> Result<Vec<u8>> {
+    use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+    use image::ImageEncoder;
+    let mut rgba = bgra.to_vec();
+    for px in rgba.chunks_mut(4) {
+        px.swap(0, 2);
+    }
+    let mut png = Vec::new();
+    PngEncoder::new_with_quality(&mut png, CompressionType::Fast, FilterType::NoFilter)
+        .write_image(&rgba, w, h, image::ExtendedColorType::Rgba8)?;
+    Ok(png)
+}
+
 pub fn rgba_to_bgra(mut rgba: Vec<u8>) -> Vec<u8> {
     for px in rgba.chunks_mut(4) {
         px.swap(0, 2);

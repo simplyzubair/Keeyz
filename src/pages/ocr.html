@@ -5,7 +5,9 @@
   <title>Text from screen</title>
   <link rel="stylesheet" href="./lib/base.css" />
   <style>
-    html, body { background: transparent; cursor: crosshair; }
+    html, body { background: #000; cursor: crosshair; }
+    /* a still picture of the screen, so the overlay never depends on see-through windows */
+    body { background-size: 100% 100%; background-repeat: no-repeat; }
     #shade { position: fixed; inset: 0; background: rgba(0, 0, 0, .28); }
     #box { position: fixed; border: 1.5px solid #ffffff; border-radius: 4px; background: transparent; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .35); display: none; }
     #tip { position: fixed; top: 28px; left: 50%; transform: translateX(-50%); background: #1c1b1a; color: #ecebe8; padding: 10px 16px; border-radius: 99px; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 12px 30px -8px rgba(0,0,0,.6); display: flex; gap: 10px; align-items: center; cursor: default; font-size: 13px; }
@@ -28,7 +30,18 @@
     let start = null, text = '';
     const box = $('#box');
     const reset = () => { start = null; box.style.display = 'none'; $('#panel').style.display = 'none'; $('#shade').style.display = 'block'; $('#tip').style.display = 'flex'; };
-    listen('ocr-start', reset);
+    // Show the screen picture, then the window (the picture is taken before the window appears).
+    async function begin() {
+      const url = await invoke('ocr_shot').catch(() => null);
+      if (!url) return;
+      // load the picture first, then show the window (never an empty grey window)
+      await new Promise((ok) => { const img = new Image(); img.onload = ok; img.onerror = ok; img.src = url; });
+      document.body.style.backgroundImage = `url("${url}")`;
+      reset();
+      await win.show(); await win.setFocus();
+    }
+    listen('ocr-start', begin);
+    begin();
     document.addEventListener('mousedown', (e) => {
       if (e.target.closest('#panel, #tip')) return;
       $('#panel').style.display = 'none';
@@ -48,8 +61,7 @@
       if (r.w < 8 || r.h < 8) return reset();
       $('#tip').innerHTML = '<div class="spinner"></div><span>Reading text…</span>';
       try {
-        text = await invoke('ocr_capture', r);   // hides this window while capturing
-        await win.show(); await win.setFocus();
+        text = await invoke('ocr_capture', r);   // read from the screen picture
         $('#txt').textContent = text;
         const p = $('#panel');
         p.style.display = 'flex';

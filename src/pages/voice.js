@@ -93,7 +93,7 @@ function setupRecorder() {
     $('#timer').textContent = `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
     if (rms > 0.03) { heard = true; silentSince = 0; $('#state').textContent = 'Hearing you…'; }
     else if (heard && !silentSince) silentSince = Date.now();
-    if (S.voice_auto_stop && heard && silentSince && Date.now() - silentSince > 1800) return finish('auto');
+    if (S.voice_auto_stop && heard && silentSince && Date.now() - silentSince > 3000) return finish('auto');
     if (secs > MAX_SECONDS) { toast('Max duration reached'); return finish('review'); }
     raf = requestAnimationFrame(tick);
   };

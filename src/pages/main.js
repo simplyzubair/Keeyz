@@ -366,15 +366,15 @@ async function renderSnap() {
   el.innerHTML = `<div class="snap-hero">
       <span class="snap-mark">${icon('layout', 26)}</span>
       <div class="grow"><h1 style="margin:0 0 4px">Snap windows with your keyboard</h1>
-        <div class="muted">Double-tap <kbd>Ctrl</kbd> to turn on snap mode, then put the window where you want it. The keys only work while snap mode is on, so other apps keep them.</div></div>
+        <div class="muted">Double-tap <kbd>Ctrl</kbd> to turn snap mode on, double-tap again to turn it off. The keys only work while it is on, so other apps keep them the rest of the time.</div></div>
       <label class="snap-live ${st.on ? 'on' : ''}" id="snapLive" title="Keep snap mode on until you switch it off"><span class="dot"></span><span id="snapLiveText">${st.on ? 'Snap mode on' : 'Snap mode off'}</span><span class="switch sm"><input type="checkbox" id="snapSticky" ${st.on ? 'checked' : ''}><span></span></span></label>
     </div>
     ${old.installed || old.running ? `<div class="snap-note"><span>${icon('info', 15)}</span><div class="grow"><b>The old Snapperr app is still ${old.running ? 'running' : 'installed'}.</b><div class="muted small">Snap is now part of Keeyz. With both running, every Ctrl double-tap happens twice.</div></div>
       ${old.running ? '<button class="btn sm" id="oldClose">Close it</button>' : ''}${old.installed ? '<button class="btn sm primary" id="oldUninstall">Uninstall it</button>' : ''}</div>` : ''}
     <div class="snap-steps">
-      <div class="snap-step"><span class="snap-taps"><kbd>Ctrl</kbd><kbd>Ctrl</kbd></span><div><b>Double-tap Ctrl</b><div class="muted small">Snap mode on for ${S.snap_seconds} seconds. A soft sound plays and a small counter shows at the top of the screen.</div></div></div>
+      <div class="snap-step"><span class="snap-taps"><kbd>Ctrl</kbd><kbd>Ctrl</kbd></span><div><b>Double-tap Ctrl</b><div class="muted small">Snap mode on. A soft sound plays and a small "snap on" badge shows at the top of the screen until you turn it off.</div></div></div>
       <div class="snap-step"><span class="snap-taps"><kbd>Ctrl</kbd><kbd>Ctrl</kbd><kbd>Ctrl</kbd></span><div><b>Triple-tap Ctrl</b><div class="muted small">Pick 2 to 9 columns, then ${snapKeys(colMods)}+<kbd>1</kbd>…<kbd>9</kbd> puts the window in that column.</div></div></div>
-      <div class="snap-step"><span class="snap-taps">${snapKeys(S.snap_keys?.off)}</span><div><b>Done</b><div class="muted small">This key or another double-tap ends it. Every key press keeps it on a little longer.</div></div></div>
+      <div class="snap-step"><span class="snap-taps">${snapKeys(S.snap_keys?.off)}</span><div><b>Done</b><div class="muted small">Double-tap Ctrl again (or use the switch above) to turn it off.</div></div></div>
     </div>
     <div class="snap-h"><span>Layouts</span><span class="faint small">Click a key to change it.</span><span class="spacer"></span><button class="btn ghost sm" id="snapReset">Reset keys</button></div>
     <div class="snap-grid">
@@ -388,7 +388,6 @@ async function renderSnap() {
     <div class="set-group"><div class="g-title"><span class="g-ico">${icon('layout', 15)}</span>Snap settings</div>
       ${row('Snap windows', 'Double-tap or triple-tap Ctrl to snap windows. Turn off if another app uses Ctrl taps.', sw('snap_enabled'))}
       ${row('Soft sounds', 'A quiet sound when snap mode turns on and off.', sw('snap_sounds'))}
-      ${row('Snap mode stays on', 'Seconds after the last key press.', seg('snap_seconds', [[5, '5 s'], [10, '10 s'], [20, '20 s']]))}
       ${row('Try it', 'Turns snap mode on for this window, so you can try the keys right here.', `<button class="btn sm" id="snapTry">${icon('play', 12)} Try it now</button>`)}
     </div>
     <p class="faint small">Snaps to the visible edges of the window, on the screen it is on. Windows doesn't let normal apps move windows of apps running as administrator, so those can't be snapped.</p>`;

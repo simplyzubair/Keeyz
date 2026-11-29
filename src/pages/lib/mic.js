@@ -63,7 +63,7 @@ export async function micToggle(btn, onText, settings = {}) {
     if (rms > 0.03) { heard = true; silentSince = 0; }
     else if (heard && !silentSince) silentSince = Date.now();
     // stop by itself after a short pause, or after 60 s
-    if ((heard && silentSince && Date.now() - silentSince > 1500) || Date.now() - t0 > 60_000) return stop();
+    if ((heard && silentSince && Date.now() - silentSince > 2500) || Date.now() - t0 > 60_000) return stop();
     raf = requestAnimationFrame(tick);
   };
   tick();
