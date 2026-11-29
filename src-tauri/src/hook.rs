@@ -140,6 +140,7 @@ fn on_event(ev: rdev::Event) {
                 crate::snap::ctrl_down();
             } else if !matches!(k, Key::Unknown(0xE8) | Key::Unknown(0xFF)) {
                 // any other key (masking keys sent by other tools don't count) breaks a Ctrl tap
+                dbg_log!("[snap] other key {k:?} breaks a Ctrl tap");
                 crate::snap::other_input();
             }
             if !matches!(k, Key::ControlLeft | Key::ControlRight | Key::ShiftLeft | Key::ShiftRight | Key::Alt | Key::AltGr | Key::MetaLeft | Key::MetaRight) {
@@ -164,6 +165,7 @@ fn on_event(ev: rdev::Event) {
             }
         }
         EventType::ButtonPress(Button::Left) => {
+            dbg_log!("[snap] left click breaks a Ctrl tap");
             crate::snap::other_input();
             let p = mouse_pos();
             let pressed_ms = ms(at);
@@ -208,6 +210,7 @@ fn on_event(ev: rdev::Event) {
             }
         }
         EventType::ButtonPress(_) => {
+            dbg_log!("[snap] mouse button breaks a Ctrl tap");
             crate::snap::other_input();
             reset(&mut T.lock().unwrap())
         }

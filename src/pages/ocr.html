@@ -13,20 +13,27 @@
     #tip { position: fixed; top: 28px; left: 50%; transform: translateX(-50%); background: #1c1b1a; color: #ecebe8; padding: 10px 16px; border-radius: 99px; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 12px 30px -8px rgba(0,0,0,.6); display: flex; gap: 10px; align-items: center; cursor: default; font-size: 13px; }
     #tip .muted, #tip .faint { color: #a1a7b3; }
     #tip kbd { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); box-shadow: none; color: #c9cdd4; }
-    #panel { position: fixed; width: 420px; max-height: 320px; background: var(--bg); border-radius: 14px; border: 1px solid var(--line-2); box-shadow: var(--shadow-lg); animation: pop .16s var(--ease); display: none; flex-direction: column; cursor: default; }
+    #panel { position: fixed; width: 440px; max-height: 360px; background: var(--bg); border-radius: 14px; border: 1px solid var(--line-2); box-shadow: var(--shadow-lg); animation: pop .16s var(--ease); display: none; flex-direction: column; cursor: default; }
     #panel .result-text { padding: 12px 14px; overflow: auto; flex: 1; }
     #panel .row { padding: 10px 12px; border-top: 1px solid var(--line); }
+    #panel .row + .row { border-top: 0; padding-top: 0; }
+    #snipped { display: flex; align-items: center; gap: 6px; padding: 9px 14px; font-size: 12.5px; color: var(--text-2); border-bottom: 1px solid var(--line); }
+    #snipped b { color: var(--ok); font-weight: 600; }
   </style>
 </head>
 <body>
   <div id="shade"></div>
   <div id="box"></div>
-  <div id="tip"><b>Select an area</b><span class="muted">Drag over the text you want to read</span><kbd>Esc</kbd><span class="faint">to cancel</span></div>
-  <div id="panel"><div class="result-text" id="txt"></div>
-    <div class="row"><button class="btn primary sm" id="qa">Open in Quick Actions</button><button class="btn sm" id="cp">Copy</button><span class="spacer"></span><button class="btn ghost sm" id="again">Select again</button><button class="btn ghost sm" id="x">Close</button></div></div>
+  <div id="tip"><b>Select an area</b><span class="muted">Drag over an area: you get the picture and its text</span><kbd>Esc</kbd><span class="faint">to cancel</span></div>
+  <div id="panel">
+    <div id="snipped"><b>✓ Picture copied</b><span>paste it anywhere</span></div>
+    <div class="result-text" id="txt"></div>
+    <div class="row"><button class="btn primary sm" id="cp">Copy text</button><button class="btn sm" id="ci">Copy picture</button><button class="btn sm" id="qa">Open in Quick Actions</button><span class="spacer"></span><button class="btn sm" id="save">Save image</button></div>
+    <div class="row"><span class="spacer"></span><button class="btn ghost sm" id="again">Select again</button><button class="btn ghost sm" id="x">Close</button></div></div>
   <script type="module">
     import { boot, invoke, listen, win, $, toast, hide } from './lib/core.js';
-    await boot({ popup: true });
+    let S = await boot({ popup: true });
+    document.addEventListener('settings', (e) => (S = e.detail));
     let start = null, text = '';
     const box = $('#box');
     const reset = () => { start = null; box.style.display = 'none'; $('#panel').style.display = 'none'; $('#shade').style.display = 'block'; $('#tip').style.display = 'flex'; };
@@ -59,25 +66,51 @@
       const r = { x: Math.min(start.x, e.clientX), y: Math.min(start.y, e.clientY), w: Math.abs(e.clientX - start.x), h: Math.abs(e.clientY - start.y) };
       start = null;
       if (r.w < 8 || r.h < 8) return reset();
-      $('#tip').innerHTML = '<div class="spinner"></div><span>Reading text…</span>';
+      area = r;
+      // 1) by default the picture goes on the clipboard straight away (like a snip);
+      //    users who picked "the text" in Settings get the text copied instead (below)
+      const wantText = S.ocr_default === 'text';
+      $('#ci').style.display = wantText ? '' : 'none';
+      $('#cp').style.display = wantText ? 'none' : '';
+      const copied = !wantText && (await invoke('ocr_copy_image', r).then(() => true).catch(() => false));
+      $('#snipped').innerHTML = '<b>✓ Picture copied</b><span>paste it anywhere</span>';
+      $('#snipped').style.display = copied ? 'flex' : 'none';
+      // 2) show the panel at once; the text is read meanwhile
+      text = '';
+      $('#txt').innerHTML = '<span class="faint">Reading text…</span>';
+      $('#cp').disabled = true; $('#qa').disabled = true;
+      $('#save').textContent = 'Save image'; $('#save').onclick = saveImage;
+      const p = $('#panel');
+      p.style.display = 'flex';
+      p.style.left = Math.min(r.x, innerWidth - 460) + 'px';
+      p.style.top = (r.y + r.h + 370 < innerHeight ? r.y + r.h + 10 : Math.max(10, r.y - 360)) + 'px';
+      $('#tip').style.display = 'none';
       try {
         text = await invoke('ocr_capture', r);   // read from the screen picture
         $('#txt').textContent = text;
-        const p = $('#panel');
-        p.style.display = 'flex';
-        p.style.left = Math.min(r.x, innerWidth - 440) + 'px';
-        p.style.top = (r.y + r.h + 340 < innerHeight ? r.y + r.h + 10 : Math.max(10, r.y - 330)) + 'px';
-        $('#tip').style.display = 'none';
+        $('#cp').disabled = false; $('#qa').disabled = false;
+        if (wantText) {
+          await invoke('copy_text', { text });
+          $('#snipped').innerHTML = '<b>✓ Text copied</b><span>paste it anywhere</span>';
+          $('#snipped').style.display = 'flex';
+        }
       } catch (err) {
-        await win.show();
-        toast('No readable text found', String(err), true);
-        $('#tip').innerHTML = '<b>Select an area</b><span class="muted">Drag over the text you want to read</span>';
-        reset();
+        $('#txt').innerHTML = '<span class="faint">No text found in this area. The picture is still copied.</span>';
       }
     });
-    $('#cp').onclick = async () => { await invoke('copy_text', { text }); toast('Copied'); hide(); };
+    let area = null;
+    $('#ci').onclick = async () => { await invoke('ocr_copy_image', area); toast('Picture copied'); hide(); };
+    async function saveImage() {
+      try {
+        const path = await invoke('ocr_save_image', area);
+        $('#save').textContent = 'Saved – show';
+        $('#save').onclick = () => invoke('reveal_file', { path });
+        toast('Picture saved', path);
+      } catch (err) { toast("Couldn't save the picture", String(err), true); }
+    }
+    $('#cp').onclick = async () => { await invoke('copy_text', { text }); toast('Text copied'); hide(); };
     $('#qa').onclick = async () => { await hide(); invoke('open_actions_with', { text, source: 'ocr', action: null }); };
-    $('#again').onclick = () => { $('#tip').innerHTML = '<b>Select an area</b><span class="muted">Drag over the text you want to read</span>'; reset(); };
+    $('#again').onclick = () => reset();
     $('#x').onclick = hide;
   </script>
 </body>

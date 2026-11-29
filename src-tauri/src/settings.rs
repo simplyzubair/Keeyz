@@ -155,6 +155,10 @@ pub struct Settings {
     pub snap_keys: HashMap<String, String>,
     /// one-time fix (0.6.6): Quick Actions shows its result again instead of pasting and closing
     pub fix_066: bool,
+    /// double-tap Ctrl: true = snap mode stays on until the next double-tap, false = ends after snap_seconds
+    pub snap_toggle: bool,
+    /// Text from screen: what is copied right after selecting an area: "image" | "text"
+    pub ocr_default: String,
 
     // ---- appearance ----
     pub theme: String,
@@ -272,6 +276,8 @@ impl Default for Settings {
             snap_seconds: 10,
             snap_keys: default_snap_keys(),
             fix_066: false,
+            snap_toggle: true,
+            ocr_default: "image".into(),
             theme: "system".into(),
             text_size: "default".into(),
             language: "en".into(),

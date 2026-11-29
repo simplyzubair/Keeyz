@@ -785,6 +785,48 @@ fn show_ocr_window(app: &AppHandle, x0: i32, y0: i32, w: u32, h: u32) {
     let _ = win.emit("ocr-start", ());
 }
 
+/// The selected area of the screen picture as BGRA pixels (x, y, w, h in page pixels).
+fn ocr_area(win: &WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> R<(Vec<u8>, u32, u32)> {
+    let scale = win.scale_factor().map_err(e)?;
+    let shot = OCR_SHOT.lock().unwrap();
+    let s = shot.as_ref().ok_or("The screen picture is gone. Press the shortcut again.")?;
+    let (bgra, cw, ch) = crate::ocr::crop(&s.bgra, s.w, s.h, (x * scale) as i32, (y * scale) as i32, (w * scale) as i32, (h * scale) as i32);
+    if cw < 4 || ch < 4 {
+        return Err("That area is too small.".into());
+    }
+    Ok((bgra, cw, ch))
+}
+
+/// Put the selected area on the clipboard as a picture (paste it anywhere, like a snip).
+#[tauri::command]
+pub fn ocr_copy_image(win: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> R<()> {
+    let (bgra, cw, ch) = ocr_area(&win, x, y, w, h)?;
+    let mut rgba = bgra;
+    for px in rgba.chunks_mut(4) {
+        px.swap(0, 2);
+    }
+    let mut cb = arboard::Clipboard::new().map_err(e)?;
+    cb.set_image(arboard::ImageData { width: cw as usize, height: ch as usize, bytes: rgba.into() }).map_err(e)
+}
+
+/// Save the selected area as a PNG in Pictures\Screenshots and return the file path.
+#[tauri::command]
+pub fn ocr_save_image(app: AppHandle, win: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> R<String> {
+    let (bgra, cw, ch) = ocr_area(&win, x, y, w, h)?;
+    let png = crate::ocr::png_bytes(&bgra, cw, ch).map_err(e)?;
+    let dir = app.path().picture_dir().map_err(e)?.join("Screenshots");
+    std::fs::create_dir_all(&dir).map_err(e)?;
+    let file = dir.join(format!("Keeyz {}.png", chrono::Local::now().format("%Y-%m-%d %H%M%S")));
+    std::fs::write(&file, png).map_err(e)?;
+    Ok(file.to_string_lossy().to_string())
+}
+
+/// Show a file selected in File Explorer.
+#[tauri::command]
+pub fn reveal_file(path: String) {
+    let _ = std::process::Command::new("explorer").arg(format!("/select,{path}")).spawn();
+}
+
 /// Read the text in the selected area of the screen picture (x, y, w, h in page pixels).
 #[tauri::command]
 pub async fn ocr_capture(win: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> R<String> {

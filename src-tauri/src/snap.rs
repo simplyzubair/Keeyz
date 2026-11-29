@@ -154,9 +154,11 @@ pub fn is_on() -> bool {
 
 // ------------------------------------------------------------------ snap mode
 
-/// Snap mode on until it is turned off again (double-tap Ctrl, the switch, or the tray).
+/// Double-tap Ctrl (and the column picker): stays on until the next double-tap, or ends by
+/// itself after a few seconds - whichever the user picked in the Snap settings.
 pub fn start(app: &AppHandle, sound: bool) {
-    STICKY.store(true, Ordering::SeqCst);
+    let stay_on = app.state::<AppState>().settings().snap_toggle;
+    STICKY.store(stay_on, Ordering::SeqCst);
     start_mode(app, sound);
 }
 
@@ -182,6 +184,16 @@ fn start_mode(app: &AppHandle, sound: bool) {
     }
     register_keys(app);
     show_badge(app);
+    if STICKY.load(Ordering::SeqCst) {
+        // staying on: show the badge briefly, then get out of the way (snap mode stays on)
+        let (a2, r2) = (app.clone(), run);
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(2500));
+            if RUN.load(Ordering::SeqCst) == r2 && ON.load(Ordering::SeqCst) {
+                crate::windows_mgr::hide(&a2, "snapbadge");
+            }
+        });
+    }
     let app = app.clone();
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(1));

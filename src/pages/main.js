@@ -388,6 +388,8 @@ async function renderSnap() {
     <div class="set-group"><div class="g-title"><span class="g-ico">${icon('layout', 15)}</span>Snap settings</div>
       ${row('Snap windows', 'Double-tap or triple-tap Ctrl to snap windows. Turn off if another app uses Ctrl taps.', sw('snap_enabled'))}
       ${row('Soft sounds', 'A quiet sound when snap mode turns on and off.', sw('snap_sounds'))}
+      ${row('Stay on until I double-tap again', 'On: double-tap Ctrl turns snap mode on, the next double-tap turns it off (the small badge only shows for a moment). Off: it turns off by itself a few seconds after the last key.', sw('snap_toggle'))}
+      ${row('Turns off after', 'Only when "Stay on" is off: seconds after the last snap key.', seg('snap_seconds', [[5, '5 s'], [10, '10 s'], [20, '20 s']]))}
       ${row('Try it', 'Turns snap mode on for this window, so you can try the keys right here.', `<button class="btn sm" id="snapTry">${icon('play', 12)} Try it now</button>`)}
     </div>
     <p class="faint small">Snaps to the visible edges of the window, on the screen it is on. Windows doesn't let normal apps move windows of apps running as administrator, so those can't be snapped.</p>`;
@@ -460,6 +462,7 @@ async function renderSettings() {
     </div>
     <div class="set-group"><div class="g-title"><span class="g-ico">${icon('sliders', 15)}</span>Behavior</div>
       ${row('Show results in a window', 'Quick Actions shows the answer for review first. Turn off to paste it straight into your app.', sw('output_window'))}
+      ${row('Text from screen copies', `After you select an area with ${kbd(S.shortcuts.ocr)}, this goes on the clipboard right away. The other one is one click away.`, select('ocr_default', [['image', 'The picture'], ['text', 'The text']]))}
       ${row('Toolbar on selected text', 'Select text in any app to get the right buttons for it next to it: Fix and Shorten for your own text, Explain or Define for a word, Summarize for long text. Translate is always there.', sw('selection_toolbar'))}
       ${row('Closing the window', 'Keeyz keeps running in the tray so your shortcuts work everywhere.', seg('close_behavior', [['tray', 'Keep in tray'], ['quit', 'Quit']]))}
       ${row('Start on boot', 'Launch Keeyz when your computer starts.', sw('start_on_boot'))}
